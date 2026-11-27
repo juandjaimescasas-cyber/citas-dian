@@ -65,17 +65,40 @@ def clic(page, patron: str) -> bool:
 
 def main() -> int:
     with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(locale="es-CO", viewport={"width": 1280, "height": 1000})
-        try:
-            page.goto(URL, wait_until="networkidle", timeout=90_000)
-        except Exception as e:
-            print("No se pudo abrir la página:", e)
-            if MANUAL:
-                avisar("Citas DIAN: error", f"No se pudo abrir la página: {e}")
-            return 1
-        page.wait_for_timeout(3000)
+        browser = p.chromium.launch(args=["--disable-blink-features=AutomationControlled"])
+        context = browser.new_context(
+            locale="es-CO",
+            timezone_id="America/Bogota",
+            viewport={"width": 1280, "height": 1000},
+            user_agent=("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"),
+        )
+        context.add_init_script("Object.defineProperty(navigator,'webdriver',{get:()=>undefined})")
+        page = context.new_page()
+
+        # Registro de la red, para diagnosticar bloqueos
+        red = []
+        page.on("response", lambda r: red.append(f"{r.status} {r.url}"))
+        page.on("requestfailed", lambda r: red.append(f"FALLÓ {r.url} {r.failure}"))
+        page.on("console", lambda m: red.append(f"CONSOLA {m.type}: {m.text}"))
+
+        cargo = False
+        for intento in range(1, 4):
+            try:
+                page.goto(URL, wait_until="domcontentloaded", timeout=90_000)
+                page.get_by_text(re.compile(PASOS[0][1], re.I)).first.wait_for(timeout=90_000)
+                cargo = True
+                break
+            except Exception as e:
+                print(f"Intento {intento}: la página no terminó de cargar ({type(e).__name__})")
         captura(page, "00_inicio")
+        (OUT / "red.txt").write_text("\n".join(red), encoding="utf-8")
+        if not cargo:
+            if MANUAL:
+                avisar("Citas DIAN: la página no carga",
+                       "Se quedó en el ícono de carga 3 veces. Descarga las capturas (red.txt).")
+            browser.close()
+            return 1
 
         for i, (nombre, patron) in enumerate(PASOS, start=1):
             try:
@@ -88,6 +111,7 @@ def main() -> int:
                 if MANUAL:
                     avisar("Citas DIAN: ajustar script",
                            f"No encontré '{nombre}'. Descarga las capturas.")
+                (OUT / "red.txt").write_text("\n".join(red), encoding="utf-8")
                 browser.close()
                 return 1
             page.wait_for_timeout(3000)
@@ -102,6 +126,7 @@ def main() -> int:
         except Exception:
             pass
         captura(page, "99_resultado")
+        (OUT / "red.txt").write_text("\n".join(red), encoding="utf-8")
         browser.close()
 
     if sin_citas:
