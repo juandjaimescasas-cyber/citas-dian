@@ -1,0 +1,26 @@
+name: Revisar citas DIAN
+
+on:
+  schedule:
+    - cron: "*/30 11-23 * * *"   # cada 30 min, de 6 a. m. a 6:59 p. m. hora Colombia
+  workflow_dispatch:             # botón "Run workflow" para probar
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python revisar_citas.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: capturas/
+          retention-days: 3
