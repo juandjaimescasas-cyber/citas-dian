@@ -83,10 +83,10 @@ def main() -> int:
         page.on("console", lambda m: red.append(f"CONSOLA {m.type}: {m.text}"))
 
         cargo = False
-        for intento in range(1, 4):
+        for intento in range(1, 2):
             try:
                 page.goto(URL, wait_until="domcontentloaded", timeout=90_000)
-                page.get_by_text(re.compile(PASOS[0][1], re.I)).first.wait_for(timeout=90_000)
+                page.get_by_text(re.compile(PASOS[0][1], re.I)).first.wait_for(timeout=600_000)  # hasta 10 min
                 cargo = True
                 break
             except Exception as e:
@@ -96,13 +96,13 @@ def main() -> int:
         if not cargo:
             if MANUAL:
                 avisar("Citas DIAN: la página no carga",
-                       "Se quedó en el ícono de carga 3 veces. Descarga las capturas (red.txt).")
+                       "Esperó 10 minutos y no cargó. Descarga las capturas (red.txt).")
             browser.close()
             return 1
 
         for i, (nombre, patron) in enumerate(PASOS, start=1):
             try:
-                page.get_by_text(re.compile(patron, re.I)).first.wait_for(timeout=20_000)
+                page.get_by_text(re.compile(patron, re.I)).first.wait_for(timeout=120_000)
             except Exception:
                 pass
             if not clic(page, patron):
@@ -121,7 +121,7 @@ def main() -> int:
         # Esperar a ver si sale el mensaje de "no hay citas"
         sin_citas = False
         try:
-            page.get_by_text(re.compile(SIN_CITAS, re.I)).first.wait_for(timeout=10_000)
+            page.get_by_text(re.compile(SIN_CITAS, re.I)).first.wait_for(timeout=60_000)
             sin_citas = True
         except Exception:
             pass
