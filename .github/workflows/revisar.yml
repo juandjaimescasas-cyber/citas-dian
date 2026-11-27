@@ -2,8 +2,9 @@ name: Revisar citas DIAN
 
 on:
   schedule:
-    - cron: "*/30 11-23 * * *"   # cada 30 min, de 6 a. m. a 6:59 p. m. hora Colombia
-  workflow_dispatch:             # botón "Run workflow" para probar
+    - cron: "*/30 0-2,11-23 * * *"   # cada 30 min, 6:00 a. m. a 9:30 p. m. hora Colombia
+    - cron: "0 3 * * *"              # 10:00 p. m. hora Colombia
+  workflow_dispatch:                 # botón "Run workflow" para probar
 
 jobs:
   revisar:
